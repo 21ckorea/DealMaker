@@ -8,6 +8,7 @@ export default function MobileListPage() {
   const [data, setData] = useState<RowsResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [viewer, setViewer] = useState<string | null>(null);
 
   const fetchData = async (keyword: string) => {
     setLoading(true); setError(null);
@@ -49,7 +50,7 @@ export default function MobileListPage() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
         {cards.map((c, i) => (
           <div key={i} style={{ border: '1px solid #eee', borderRadius: 12, padding: 12, boxShadow: '0 1px 2px rgba(0,0,0,0.04)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '88px 1fr 88px 1fr', rowGap: 6, columnGap: 6 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '72px 1fr 72px 1fr', rowGap: 4, columnGap: 4 }}>
               {(data?.headers || []).map((h) => {
                 const isNote = /^(비고1?|備考1?)$/i.test(h.trim()) || /비고\s*1?/i.test(h);
                 const labelEl = (
@@ -67,9 +68,10 @@ export default function MobileListPage() {
                     style={{ fontSize: 14, lineHeight: '18px', 
                       ...(isNote 
                         ? { whiteSpace: 'pre-wrap', wordBreak: 'break-word', gridColumn: '2 / span 3' }
-                        : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }
+                        : { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', cursor: 'pointer' }
                       )
                     }}
+                    onClick={!isNote ? () => setViewer((c.row[h] || '-') as string) : undefined}
                   >
                     {c.row[h] || '-'}
                   </div>
@@ -86,6 +88,23 @@ export default function MobileListPage() {
         ))}
         {(!loading && data && data.rows.length === 0) && <div style={{ padding: 12, color: '#666' }}>검색 결과가 없습니다.</div>}
       </div>
+      {viewer && (
+        <div
+          onClick={() => setViewer(null)}
+          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, zIndex: 50 }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 720, width: '100%', background: '#fff', borderRadius: 12, padding: 14, boxShadow: '0 6px 20px rgba(0,0,0,0.2)' }}
+          >
+            <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: 15, lineHeight: '22px' }}>{viewer}</div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'flex-end' }}>
+              <button onClick={() => { navigator.clipboard?.writeText(viewer); }} style={{ padding: '8px 12px' }}>복사</button>
+              <button onClick={() => setViewer(null)} style={{ padding: '8px 12px' }}>닫기</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
