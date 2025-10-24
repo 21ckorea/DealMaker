@@ -8,6 +8,8 @@ export default function TableClient({ initial }: { initial: RowsResponse }) {
   const [error, setError] = useState<string | null>(null);
   const [fit, setFit] = useState(true);
   const [scale, setScale] = useState(1);
+  const [manualScale, setManualScale] = useState(1);
+  const [naturalSize, setNaturalSize] = useState<{ w: number; h: number }>({ w: 0, h: 0 });
   const [showIndex, setShowIndex] = useState(false);
   const [adding, setAdding] = useState(false);
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -74,18 +76,19 @@ export default function TableClient({ initial }: { initial: RowsResponse }) {
   };
 
   useEffect(() => {
-    if (!fit) { setScale(1); return; }
     const calc = () => {
       const wrap = wrapRef.current;
       const table = tableRef.current;
       if (!wrap || !table) return;
+      // Measure natural size with scale 1
       table.style.transform = 'scale(1)';
       table.style.transformOrigin = 'top left';
       const vw = wrap.clientWidth;
       const vh = wrap.clientHeight;
-      const rect = table.getBoundingClientRect();
-      const naturalWidth = rect.width;
-      const naturalHeight = rect.height;
+      const naturalWidth = table.scrollWidth;
+      const naturalHeight = table.scrollHeight;
+      setNaturalSize({ w: naturalWidth, h: naturalHeight });
+      if (!fit) { setScale(1); return; }
       if (naturalWidth === 0 || naturalHeight === 0) { setScale(1); return; }
       const s = Math.min(vw / naturalWidth, vh / naturalHeight, 1);
       setScale(s > 0 && isFinite(s) ? s : 1);
@@ -115,12 +118,23 @@ export default function TableClient({ initial }: { initial: RowsResponse }) {
         </label>
         <span style={{ color: '#666' }}>셀 편집 후 포커스가 나가면 자동 저장</span>
         <span style={{ marginLeft: 'auto' }} />
-        {fit && <span style={{ color: '#888' }}>배율: {(scale*100).toFixed(0)}%</span>}
+        {fit ? (
+          <span style={{ color: '#888' }}>배율: {(scale*100).toFixed(0)}%</span>
+        ) : (
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: '#666' }}>
+            <button onClick={() => setManualScale((s) => Math.max(0.5, +(s - 0.1).toFixed(2)))} title="축소">-</button>
+            <span style={{ minWidth: 48, textAlign: 'center' }}>{Math.round(manualScale * 100)}%</span>
+            <button onClick={() => setManualScale((s) => Math.min(3, +(s + 0.1).toFixed(2)))} title="확대">+</button>
+            <button onClick={() => setManualScale(1)} title="100%">리셋</button>
+          </div>
+        )}
         <a href="/m" style={{ marginLeft: 12, padding: '6px 10px', border: '1px solid #ddd', borderRadius: 8, textDecoration: 'none' }}>모바일 보기</a>
       </div>
       {error && <div style={{ color: 'red', padding: '6px 8px' }}>{error}</div>}
-      <div ref={wrapRef} style={{ width: '100%', height: 'calc(100vh - 48px)', overflow: 'hidden', position: 'relative', background: '#fff' }}>
-        <table ref={tableRef} style={{ borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 11, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+      <div ref={wrapRef} style={{ width: '100%', height: 'calc(100vh - 48px)', overflow: 'auto', position: 'relative', background: '#fff' }}>
+        {/* Size box matches the visual size of the scaled table; scrollbars appear when larger than viewport */}
+        <div style={{ width: (fit ? (naturalSize.w * (scale || 1)) : (naturalSize.w * manualScale)) || 'auto', height: (fit ? (naturalSize.h * (scale || 1)) : (naturalSize.h * manualScale)) || 'auto', position: 'relative' }}>
+        <table ref={tableRef} style={{ position: 'absolute', top: 0, left: 0, borderCollapse: 'collapse', tableLayout: 'fixed', fontSize: 11, transform: `scale(${fit ? scale : manualScale})`, transformOrigin: 'top left' }}>
           <thead>
             <tr>
               <th style={{ border: '1px solid #ddd', padding: 2, background: '#f6f6f6', width: 40 }}>삭제</th>
@@ -153,6 +167,7 @@ export default function TableClient({ initial }: { initial: RowsResponse }) {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );
